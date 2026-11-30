@@ -445,7 +445,7 @@ swaggerSpec.paths = {
   '/api/status': {
     get: {
       tags: ['Health'], summary: 'Service status for status displays',
-      description: 'Proof server reachability/latency/version, wallet sync summary, running jobs and recent mint durations. status = ok | degraded.',
+      description: 'Proof server reachability/latency/version, wallet sync summary, running jobs and recent mint durations. status = ok | degraded | starting (wallets still loading after a restart).',
       responses: { 200: { description: 'Status' } },
     },
   },
@@ -879,6 +879,7 @@ app.get('/api/status', async (_req, res) => {
     const active = list.filter((w: any) => w.status === 'active');
     const notSynced = active.filter((w: any) => (w.syncProgress?.percent ?? 0) < 100);   // percent, not the SDK's isSynced flag (lags after a restore)
     wallets = {
+      loading: walletManager.initializing,   // true while the saved wallets are still being loaded after a start
       total: list.length, active: active.length, synced: active.length - notSynced.length,
       minSyncPercent: active.length ? Math.min(...active.map((w: any) => w.syncProgress?.percent ?? 0)) : null,
       notSynced: notSynced.map((w: any) => ({ label: w.label, percent: w.syncProgress?.percent ?? 0 })),
@@ -886,7 +887,7 @@ app.get('/api/status', async (_req, res) => {
   } catch (e: any) { wallets = { error: String(e?.message || e).slice(0, 120) }; }
   const ok = proofServer.ok && !wallets.error && wallets.synced === wallets.active;
   res.json({
-    status: ok ? 'ok' : 'degraded',
+    status: wallets.loading ? 'starting' : ok ? 'ok' : 'degraded',
     network: ACTIVE_NETWORK.networkId,
     time: new Date().toISOString(),
     uptimeSec: Math.round(process.uptime()),

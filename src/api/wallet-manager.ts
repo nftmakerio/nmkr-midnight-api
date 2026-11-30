@@ -171,7 +171,11 @@ class WalletManager {
   private bootstrapping = new Set<string>();                  // seeds whose dust cache is being built out-of-process
   private housekeepingInterval: ReturnType<typeof setInterval> | null = null;
 
+  /** true until initialize() has loaded every saved wallet (shown by /api/status). */
+  initializing = true;
+
   async initialize() {
+    this.initializing = true;
     const saved = this.loadFromDisk();
     console.log(`[WalletManager] Loading ${saved.length} watched wallet(s) sequentially...`);
 
@@ -230,6 +234,7 @@ class WalletManager {
         this.addSuspended(info);
       }
     }
+    this.initializing = false;
     console.log(`[WalletManager] ${this.wallets.size} wallet(s) loaded (${this.activeCount()} active, ${this.suspendedCount()} suspended).`);
 
     // Start housekeeping
