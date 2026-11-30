@@ -282,11 +282,38 @@ export async function getVersionInfo() {
     catch { return String(u).replace(/[?&](project_id|api_key|apiKey|key|token)=[^&]+/gi, ''); }
   };
 
+  // CPU features of this host. The proof server runs on the same host (docker);
+  // its ZK code needs ADX — without it, it only runs emulated (qemu, ~10x slower).
+  let cpu: any = null;
+  try {
+    const os = await import('node:os');
+    const flags = new Set<string>();
+    let model: string | null = null;
+    try {
+      const txt = fs.readFileSync('/proc/cpuinfo', 'utf-8');
+      model = /^model name\s*:\s*(.+)$/m.exec(txt)?.[1]?.trim() ?? null;
+      const line = /^flags\s*:\s*(.+)$/m.exec(txt)?.[1] ?? '';
+      for (const f of line.split(/\s+/)) if (f) flags.add(f);
+    } catch {}
+    const has = (f: string) => (flags.size ? flags.has(f) : null);
+    cpu = {
+      model: model ?? os.cpus()[0]?.model ?? null,
+      cores: os.cpus().length,
+      arch: process.arch,
+      avx2: has('avx2'),
+      adx: has('adx'),
+      avx512: has('avx512f'),
+      avx512Extensions: flags.size ? [...flags].filter(f => f.startsWith('avx512')).sort() : null,
+      proofServerNative: has('adx'),
+    };
+  } catch {}
+
   return {
     api: {
       version: apiVersion,
       nodeJs: nodeVersion,
     },
+    cpu,
     network: {
       name: cfg.networkId,
       nodeRpc: redactUrl(cfg.nodeRpc),
