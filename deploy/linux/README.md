@@ -98,6 +98,18 @@ in `dust-fork-start.<net>.json` gecacht).
   laufenden Aufruf an; ein bereits erledigter wird mit **409** abgelehnt
   (`mints-done.<net>.json` im Clone, nicht im Git).
 
+## Updates einspielen
+
+`/opt/nmkr/bin/nmkr-deploy` (= `bin/nmkr-deploy.sh`) als root:
+```
+sudo nmkr-deploy                  # alle aktivierten nmkr-api@<net>
+sudo nmkr-deploy mainnet preprod  # nur diese
+```
+Pro Instanz: `git pull --ff-only` (als `nmkr`, Deploy-Key `/opt/nmkr/.ssh`), `npm ci` nur wenn sich
+`package-lock.json` geändert hat, warten bis kein Mint/Transfer mehr läuft (max. 5 min), Neustart,
+danach Kurzstatus aus `/api/status`. Ohne neuen Commit kein Neustart (`FORCE=1` erzwingt ihn).
+Configs, Watchlists und Wallet-State bleiben unberührt.
+
 ## Zertifikate
 
 Let's Encrypt per Webroot (`/var/www/acme-challenge`), erstmalig mit `bin/issue-certs.sh <email>`
