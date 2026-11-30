@@ -649,11 +649,23 @@ swaggerSpec.paths = {
   },
 };
 
-app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
-  customCss: '.swagger-ui .topbar { display: none }',
-  customSiteTitle: 'Midnight API',
-}));
-app.get('/api-docs.json', (_req, res) => res.json(swaggerSpec));
+// Swagger "Try it out" must call the server the page was opened on (midnight-api2…,
+// a failover host, localhost), not a fixed URL: the first server entry is built from
+// the request's host; the configured public URL follows as an alternative.
+function swaggerSpecFor(req: express.Request) {
+  const host = req.get('host') || '';
+  const proto = req.protocol === 'http' ? 'http' : 'https';
+  const servers: any[] = [];
+  if (/^[A-Za-z0-9.-]+(:\d{1,5})?$/.test(host)) servers.push({ url: `${proto}://${host}`, description: `This server (${ACTIVE_NETWORK.networkId})` });
+  if (!servers.some((x) => x.url === PUBLIC_API_URL)) servers.push({ url: PUBLIC_API_URL, description: `Production (${ACTIVE_NETWORK.networkId})` });
+  return { ...swaggerSpec, servers };
+}
+app.use('/api-docs', (req: any, _res: express.Response, next: express.NextFunction) => { req.swaggerDoc = swaggerSpecFor(req); next(); },
+  swaggerUi.serveFiles(undefined, {}), swaggerUi.setup(undefined, {
+    customCss: '.swagger-ui .topbar { display: none }',
+    customSiteTitle: 'Midnight API',
+  }));
+app.get('/api-docs.json', (req, res) => res.json(swaggerSpecFor(req)));
 
 // ---- Routes ----
 
